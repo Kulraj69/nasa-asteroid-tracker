@@ -1,5 +1,9 @@
 # NASA near-Earth asteroid tracker
 
+**Live demo: https://kulraj69.github.io/nasa-asteroid-tracker/**
+
+The live page fetches NASA NeoWs in your browser (date range, filters, CSV export, your own API key), and falls back to a saved snapshot if the shared DEMO_KEY is rate limited. Note: `asteroid_tracker.py` writes a static `docs/index.html`; the live app in that file replaces it, so regenerate only into another folder.
+
 Pulls the weekly close-approach feed from NASA's NeoWs API and builds a static dashboard
 (`docs/index.html`) plus machine-readable `docs/neo_week.json`.
 
