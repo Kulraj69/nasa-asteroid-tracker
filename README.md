@@ -2,7 +2,9 @@
 
 **Live demo: https://kulraj69.github.io/nasa-asteroid-tracker/**
 
-The live page fetches NASA NeoWs in your browser (date range, filters, CSV export, your own API key), and falls back to a saved snapshot if the shared DEMO_KEY is rate limited. Note: `asteroid_tracker.py` writes a static `docs/index.html`; the live app in that file replaces it, so regenerate only into another folder.
+The GitHub Pages briefing (`docs/index.html`, `docs/app.js`, `docs/styles.css`) requests NASA NeoWs in the browser and, if that request is rate limited or fails, serves the saved payload in `docs/snapshot_feed.json`. That file is the real week in `data/sample_feed.json` with `api_key` query parameters removed. `docs/neo_week.json` is a second fallback of the parsed summary. The page includes a miss-distance timeline, search and filters, scale comparisons, a detail drawer, CSV export, and an optional API key kept only in the browser.
+
+`asteroid_tracker.py` still writes its own simpler `index.html` when you pass `--out docs`. That overwrites the Pages app. Regenerate into another folder. Add `?source=snapshot` to open the saved week without calling the API.
 
 Pulls the weekly close-approach feed from NASA's NeoWs API and builds a static dashboard
 (`docs/index.html`) plus machine-readable `docs/neo_week.json`.

@@ -1,54 +1,185 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Asteroid Watch: what is passing Earth this week</title><style>:root{--bg:#0b1020;--card:#141b34;--ink:#e8ecf8;--mut:#9aa6c7;--acc:#5ab0ff;--warn:#ff9d4d;--bad:#ff5d6c;--ok:#4ad295}
-*{box-sizing:border-box}body{margin:0;font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
-a{color:var(--acc)}header{padding:22px 20px 8px;max-width:1100px;margin:auto}h1{margin:0 0 4px;font-size:26px}p.sub{margin:0;color:var(--mut)}
-main{max-width:1100px;margin:auto;padding:8px 20px 40px}.card{background:var(--card);border-radius:12px;padding:14px 16px;margin:12px 0}
-.row{display:flex;gap:12px;flex-wrap:wrap;align-items:end}label{display:flex;flex-direction:column;font-size:12px;color:var(--mut);gap:3px}
-input,select,button{font:inherit;padding:7px 9px;border-radius:8px;border:1px solid #2a3560;background:#0e1530;color:var(--ink)}
-button{background:var(--acc);color:#04101f;border:0;font-weight:600;cursor:pointer}button.alt{background:#222c52;color:var(--ink)}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}.stat b{display:block;font-size:22px}.stat span{color:var(--mut);font-size:12px}
-table{width:100%;border-collapse:collapse}th,td{padding:7px 8px;text-align:left;border-bottom:1px solid #222c52;font-size:14px}th{color:var(--mut);font-weight:600;cursor:pointer}
-.tag{padding:2px 7px;border-radius:99px;font-size:12px;background:#222c52}.tag.h{background:#5a2330;color:#ffb3bb}.bar{height:8px;border-radius:4px;background:var(--acc);min-width:2px}
-#status{font-size:13px;color:var(--mut)}.note{font-size:13px;color:var(--mut)}footer{max-width:1100px;margin:auto;padding:0 20px 30px;color:var(--mut);font-size:12px}
-</style></head><body>
-<header><h1>Asteroid Watch</h1><p class="sub">Which near-Earth asteroids pass by, how close, how big. Live from NASA NeoWs.</p></header>
-<main>
-<div class="card row">
-<label>Start date<input type="date" id="start"></label>
-<label>Days (1 to 7)<select id="days"><option>1</option><option>3</option><option selected>7</option></select></label>
-<label>Sort by<select id="sort"><option value="miss_lunar">Closest first</option><option value="diam_m">Biggest first</option><option value="speed_kms">Fastest first</option><option value="date">Date</option></select></label>
-<label>Only closer than<select id="maxld"><option value="0">any distance</option><option value="5">5 Moon distances</option><option value="20">20 Moon distances</option><option value="50">50 Moon distances</option></select></label>
-<label style="flex-direction:row;align-items:center;gap:6px;color:var(--ink)"><input type="checkbox" id="haz"> NASA-flagged only</label>
-<label>Your NASA API key (optional)<input id="key" placeholder="DEMO_KEY" size="16"></label>
-<button id="go">Load</button><button class="alt" id="csv">Download CSV</button></div>
-<div id="status"></div>
-<div class="card" id="plain"></div>
-<div class="stats" id="stats"></div>
-<div class="card" style="overflow-x:auto"><table><thead><tr><th>Asteroid</th><th>Closest approach (UTC)</th><th>Size (m)</th><th>Speed (km/s)</th><th>Distance (Moon = 1)</th><th></th><th>NASA flag</th></tr></thead><tbody id="rows"></tbody></table></div>
-<p class="note">1 Moon distance is about 384,400 km. Sizes are NASA's estimate range averaged, not measurements. "Potentially hazardous" is a NASA size and orbit category, not a prediction of impact. Free API keys: <a href="https://api.nasa.gov">api.nasa.gov</a>. The shared DEMO_KEY has a low hourly limit; if it is used up, the page shows a saved snapshot and says so.</p>
-</main><footer>Data: NASA NeoWs. Source: <a href="https://github.com/Kulraj69/nasa-asteroid-tracker">github.com/Kulraj69/nasa-asteroid-tracker</a></footer>
-<script>
-const $=id=>document.getElementById(id);let DATA=[];let LIVE=false;
-const iso=d=>d.toISOString().slice(0,10);
-$('start').value=iso(new Date());$('key').value=localStorage.getItem('neokey')||'';
-function parse(j){const out=[];for(const day in j.near_earth_objects)for(const o of j.near_earth_objects[day]){const c=o.close_approach_data[0];if(!c)continue;
-const e=o.estimated_diameter.meters;out.push({name:o.name.replace(/[()]/g,'').replace(/\s+/g,' ').trim(),date:c.close_approach_date_full,diam_m:Math.round((e.estimated_diameter_min+e.estimated_diameter_max)/2),speed_kms:+(+c.relative_velocity.kilometers_per_second).toFixed(2),miss_lunar:+(+c.miss_distance.lunar).toFixed(2),miss_km:Math.round(+c.miss_distance.kilometers),hazardous:o.is_potentially_hazardous_asteroid,url:o.nasa_jpl_url})}return out}
-async function load(){const k=$('key').value.trim();localStorage.setItem('neokey',k);const s=new Date($('start').value+'T00:00:00Z');const n=+$('days').value;const e=new Date(s.getTime()+(n-1)*864e5);
-$('status').textContent='Loading from NASA...';
-try{const r=await fetch(`https://api.nasa.gov/neo/rest/v1/feed?start_date=${iso(s)}&end_date=${iso(e)}&api_key=${k||'DEMO_KEY'}`);
-if(!r.ok)throw new Error(r.status==429?'rate limit reached for this key':'NASA API returned '+r.status);DATA=parse(await r.json());LIVE=true;
-$('status').textContent=`Live NASA data for ${iso(s)} to ${iso(e)}, fetched ${new Date().toLocaleTimeString()}.`}
-catch(err){const r=await fetch('neo_week.json');DATA=(await r.json()).rows;LIVE=false;$('status').innerHTML=`<b style="color:var(--warn)">Showing a saved snapshot (Dec 9 to 15, 2026)</b> because live data failed: ${err.message}. Add your own free key above for unlimited use.`}
-render()}
-function view(){let d=DATA.slice();const m=+$('maxld').value;if(m)d=d.filter(x=>x.miss_lunar<=m);if($('haz').checked)d=d.filter(x=>x.hazardous);
-const f=$('sort').value;d.sort((a,b)=>f=='date'?a.date.localeCompare(b.date):f=='miss_lunar'?a.miss_lunar-b.miss_lunar:b[f]-a[f]);return d}
-function render(){const d=view();const all=DATA;const closest=all.slice().sort((a,b)=>a.miss_lunar-b.miss_lunar)[0];
-$('stats').innerHTML=[['Passing in range',all.length],['NASA-flagged',all.filter(x=>x.hazardous).length],['Closest (Moon = 1)',closest?closest.miss_lunar:'-'],['Biggest (m)',Math.max(0,...all.map(x=>x.diam_m))],['Fastest (km/s)',Math.max(0,...all.map(x=>x.speed_kms))]].map(a=>`<div class="card stat"><b>${a[1]}</b><span>${a[0]}</span></div>`).join('');
-const inside=all.filter(x=>x.miss_lunar<1).length;
-$('plain').innerHTML=all.length?`<b>In plain words:</b> ${all.length} known asteroids pass Earth in this window. ${inside?inside+' pass closer than the Moon.':'None passes closer than the Moon.'} The closest, <b>${closest.name}</b>, misses by about ${closest.miss_lunar} Moon distances (${closest.miss_km.toLocaleString()} km) and is roughly ${closest.diam_m} m wide. Nothing here is predicted to hit Earth.`:'No data.';
-const mx=Math.max(1,...d.map(x=>x.miss_lunar));
-$('rows').innerHTML=d.map(x=>`<tr><td><a href="${x.url}" target="_blank" rel="noopener">${x.name}</a></td><td>${x.date}</td><td>${x.diam_m}</td><td>${x.speed_kms}</td><td>${x.miss_lunar}</td><td style="width:140px"><div class="bar" style="width:${Math.max(2,x.miss_lunar/mx*100)}%"></div></td><td>${x.hazardous?'<span class="tag h">flagged</span>':'<span class="tag">no</span>'}</td></tr>`).join('')||'<tr><td colspan=7>Nothing matches the filters.</td></tr>'}
-['sort','maxld','haz'].forEach(i=>$(i).addEventListener('change',render));$('go').onclick=load;
-$('csv').onclick=()=>{const d=view();const t='name,date,diameter_m,speed_kms,miss_lunar,miss_km,hazardous\n'+d.map(x=>[`"${x.name}"`,x.date,x.diam_m,x.speed_kms,x.miss_lunar,x.miss_km,x.hazardous].join(',')).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/csv'}));a.download='asteroids.csv';a.click()};
-load();
-</script></body></html>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Close Approaches — Near-Earth Asteroid Watch</title>
+  <meta name="description" content="A close-approach briefing of near-Earth asteroids from NASA NeoWs: miss distance, estimated size, relative speed, and potentially hazardous status.">
+  <meta name="theme-color" content="#0c0b09">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip" href="#catalog">Skip to catalog</a>
+  <header class="mast-wrap">
+    <div class="wrap mast">
+      <div>
+        <p class="eyebrow">NASA NeoWs · Near-Earth Object Watch</p>
+        <h1>Close approaches</h1>
+        <p class="deck">Which known near-Earth asteroids pass Earth, how near, how large, and how fast. Every figure on this page comes from NASA’s NeoWs feed.</p>
+      </div>
+      <aside class="fresh" aria-label="Data source">
+        <p class="fresh-kicker">Data</p>
+        <p id="fresh-value" class="fresh-value">Loading…</p>
+        <p id="fresh-window" class="fresh-window">Requesting the NeoWs feed.</p>
+        <div class="fresh-controls">
+          <label class="field">Start (UTC)
+            <input id="start" type="date" required>
+          </label>
+          <label class="field">Days
+            <select id="days" aria-label="Number of days, 1 to 7"></select>
+          </label>
+          <div class="fresh-actions">
+            <button class="btn" id="live" type="button">Load live</button>
+            <button class="ghost" id="snap" type="button">Saved snapshot</button>
+          </div>
+        </div>
+        <details class="key">
+          <summary>NASA API key</summary>
+          <p>Optional. Leave this blank to use NASA’s shared DEMO_KEY, which is rate limited. A free personal key from <a href="https://api.nasa.gov/">api.nasa.gov</a> raises that limit. The key stays in this browser and is never written into the page.</p>
+          <label class="field">Key
+            <input id="key" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" name="nasa-api-key" placeholder="Leave blank for DEMO_KEY">
+          </label>
+        </details>
+      </aside>
+    </div>
+  </header>
+
+  <main class="wrap" id="main">
+    <div id="banner" class="banner" hidden></div>
+    <p id="lede" class="lede">Loading close approaches…</p>
+
+    <section class="kpis" id="kpis" aria-label="Summary"></section>
+
+    <section class="section" aria-labelledby="timeline-title">
+      <div class="section-head">
+        <div>
+          <p class="section-kicker">01 — Timeline</p>
+          <h2 id="timeline-title">Miss distance by time</h2>
+        </div>
+        <p class="section-note">Height is lunar distance on a log scale. Larger marks are larger diameter estimates. Vermilion marks NASA’s potentially hazardous flag.</p>
+      </div>
+      <div class="plate">
+        <div id="chart" class="chart-host"></div>
+        <p id="chart-desc" class="vh">Each mark is one close approach from the loaded NeoWs window. Activate a mark for the full record.</p>
+        <div class="legend" aria-hidden="true">
+          <span><i></i>Close approach</span>
+          <span><i class="sq"></i>Potentially hazardous</span>
+          <span><i class="now"></i>Current UTC, when it falls in the window</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="scale" aria-labelledby="scale-title">
+      <div class="section-head">
+        <div>
+          <p class="section-kicker">02 — Scale</p>
+          <h2 id="scale-title">Selected approach</h2>
+        </div>
+        <p class="section-note" id="scale-note">Familiar objects are everyday scales, not NeoWs measurements.</p>
+      </div>
+      <p id="scale-summary" class="lede"></p>
+      <div id="scales" class="scales"></div>
+    </section>
+
+    <section class="section" id="catalog" aria-labelledby="catalog-title">
+      <div class="catalog-head">
+        <div>
+          <p class="section-kicker">03 — Catalog</p>
+          <h2 id="catalog-title">Every approach in view</h2>
+        </div>
+        <p id="count" aria-live="polite"></p>
+      </div>
+
+      <div class="controls">
+        <div class="control-grid">
+          <label class="field">Search
+            <input id="q" type="search" placeholder="Name or NeoWs id" autocomplete="off">
+          </label>
+          <label class="field">Day
+            <select id="day">
+              <option value="">All days</option>
+            </select>
+          </label>
+          <label class="field">Minimum size
+            <select id="size">
+              <option value="0">Any size</option>
+              <option value="50">50 m and larger</option>
+              <option value="140">140 m and larger</option>
+              <option value="300">300 m and larger</option>
+              <option value="500">500 m and larger</option>
+            </select>
+          </label>
+          <label class="field">Closer than
+            <select id="dist">
+              <option value="0">Any distance</option>
+              <option value="10">10 lunar distances</option>
+              <option value="30">30 lunar distances</option>
+              <option value="50">50 lunar distances</option>
+              <option value="100">100 lunar distances</option>
+            </select>
+          </label>
+          <label class="check">
+            <input id="haz" type="checkbox">
+            Potentially hazardous only
+          </label>
+        </div>
+        <div class="control-row">
+          <div class="segment" role="group" aria-label="Sort">
+            <button type="button" data-sort="miss" aria-pressed="true">Closest</button>
+            <button type="button" data-sort="speed" aria-pressed="false">Fastest</button>
+            <button type="button" data-sort="size" aria-pressed="false">Largest</button>
+            <button type="button" data-sort="date" aria-pressed="false">Soonest</button>
+          </div>
+          <button class="ghost" id="clear" type="button">Clear filters</button>
+          <button class="ghost" id="csv" type="button">Download CSV</button>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <caption class="vh">Close approaches in the current filter. Choose a name for the full NeoWs record.</caption>
+          <thead>
+            <tr>
+              <th scope="col">Asteroid</th>
+              <th scope="col" id="sort-date" aria-sort="none"><button type="button" data-sort="date">Approach (UTC)</button></th>
+              <th scope="col" id="sort-size" aria-sort="none"><button type="button" data-sort="size">Diameter</button></th>
+              <th scope="col" id="sort-speed" aria-sort="none"><button type="button" data-sort="speed">Speed</button></th>
+              <th scope="col" id="sort-miss" aria-sort="ascending"><button type="button" data-sort="miss">Miss</button></th>
+              <th scope="col">NASA flag</th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <p id="empty" class="empty" hidden>Nothing in this window matches these filters.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap foot">
+      <p>Data: <a href="https://api.nasa.gov/">NASA NeoWs</a> (Near Earth Object Web Service), which publishes JPL close-approach data. Diameters are the midpoint of NASA’s estimated minimum and maximum, not a measured width. “Potentially hazardous” is NASA’s size-and-orbit category — roughly absolute magnitude 22 or brighter (about 140 m) and a minimum orbit intersection within 0.05 AU — not a statement that an object will hit Earth.</p>
+      <p>One lunar distance on this page means the conventional mean Earth–Moon distance, about 384,400 km. NASA’s lunar and kilometer miss figures are shown as reported; they are not recomputed from each other. Familiar size and speed comparisons are labeled scales, not NeoWs data.</p>
+      <p>Source: <a href="https://github.com/Kulraj69/nasa-asteroid-tracker">github.com/Kulraj69/nasa-asteroid-tracker</a>. This is a viewer, not an impact-risk model. Fonts: Fraunces, Public Sans, and IBM Plex Mono, used under the SIL Open Font License (see <a href="fonts/OFL-fraunces.txt">Fraunces</a>, <a href="fonts/OFL-publicsans.txt">Public Sans</a>, <a href="fonts/OFL-ibmplexmono.txt">IBM Plex Mono</a>).</p>
+    </div>
+  </footer>
+
+  <dialog id="drawer" aria-labelledby="drawer-title">
+    <div class="drawer-scroll">
+      <div class="drawer-top">
+        <div>
+          <p class="section-kicker" id="drawer-kicker">NeoWs record</p>
+          <h2 class="drawer-title" id="drawer-title">Approach</h2>
+        </div>
+        <button class="ghost" id="drawer-close" type="button">Close</button>
+      </div>
+      <div id="drawer-body"></div>
+    </div>
+  </dialog>
+
+  <noscript>
+    <p class="wrap">This briefing needs JavaScript to read the NeoWs snapshot. The saved files are <code>snapshot_feed.json</code> and <code>neo_week.json</code> in this folder.</p>
+  </noscript>
+  <script src="app.js"></script>
+</body>
+</html>
